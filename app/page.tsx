@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { client } from './lib/sanity.client'
 import NewsSection from './NewsSection'
 import LeaguePosition from './LeaguePosition'
+import { findMatchReportHref } from './lib/match-report-link'
 
 const SPONSORS = [
   { name: 'Brackenfern Advisory Limited', role: 'Ground & First Team Sponsor', logo: '/sponsors/brackenfern-logo.png' },
@@ -84,25 +85,16 @@ export default async function HomePage() {
 
   const lastIsAway = lastResult.venue === 'Away'
   // The result tile should lead to the matching Lily White report when known.
-  let latestReportHref = '/match-reports'
+  let latestReportHref = '/fixtures'
   try {
-    const reports = await client.fetch(
+    const reports = await client.withConfig({ useCdn: false }).fetch(
       `*[_type == "matchReport" && published == true && defined(slug.current)] | order(_updatedAt desc)[0...80] {
         headline, matchData, "slug": slug.current
       }`,
       {},
       { cache: 'no-store' }
     )
-    const matched = (reports || []).find((report: any) => {
-      try {
-        const match = JSON.parse(report.matchData || '{}')
-        return String(match.date || '') === String(lastResult.date) &&
-          String(match.opponent || '').toLowerCase().includes(String(lastResult.opponent || '').toLowerCase())
-      } catch {
-        return false
-      }
-    })
-    if (matched?.slug) latestReportHref = '/match-reports/' + encodeURIComponent(matched.slug)
+    latestReportHref = findMatchReportHref(reports, lastResult) || '/fixtures'
   } catch {
     // The match reports index remains available when Sanity cannot be reached.
   }
