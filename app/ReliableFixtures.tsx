@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { findMatchReportHref } from './lib/match-report-link'
 import { getFixtures, getMatchFeeds } from './lib/sanity.client'
 import {
   loadFullTimeWidgetMatches,
@@ -11,7 +12,7 @@ import {
 
 type TeamId = 'first' | 'reserves' | 'u17s'
 type ViewId = 'matches' | 'table'
-type Fixture = FullTimeFixture & { programmeUrl?: string }
+type Fixture = FullTimeFixture & { programmeUrl?: string; reportHref?: string }
 type LeagueRow = FullTimeLeagueRow
 
 type FeedConfig = {
@@ -118,6 +119,12 @@ export default function ReliableFixtures() {
   const [view, setView] = useState<ViewId>('matches')
   const [configs, setConfigs] = useState<Record<TeamId, FeedConfig>>(DEFAULTS)
   const [configReady, setConfigReady] = useState(false)
+  const [reports, setReports] = useState<any[]>([])
+  useEffect(() => {
+    let active = true
+    fetch('/api/content?type=matchReports', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(data => { if (active && Array.isArray(data)) setReports(data) }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const [manualFixtures, setManualFixtures] = useState<any[]>([])
   const [liveFixtures, setLiveFixtures] = useState<Record<TeamId, Fixture[]>>({ first: [], reserves: [], u17s: [] })
   const [loading, setLoading] = useState<Record<TeamId, boolean>>({ first: true, reserves: true, u17s: true })
@@ -267,8 +274,9 @@ export default function ReliableFixtures() {
           (candidate.date === fixture.date && normalise(candidate.opponent) === normalise(fixture.opponent))
         ) === index
       )
-      .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date))) as Fixture[]
-  }, [manualFixtures, liveFixtures, team, configs])
+      .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)))
+      .map((fixture: Fixture) => ({ ...fixture, reportHref: findMatchReportHref(reports, fixture) })) as Fixture[]
+  }, [manualFixtures, liveFixtures, team, configs, reports])
 
   const grouped = combined.reduce<Record<string, Fixture[]>>((groups, fixture) => {
     const month = dateInfo(fixture.date).month
@@ -360,11 +368,11 @@ function MobileCard({ fixture }: { fixture: Fixture }) {
   const colour = form === 'W' ? '#22C55E' : form === 'L' ? '#EF4444' : '#F59E0B'
   const penaltyColour = form === 'W' ? '#16A34A' : form === 'L' ? '#DC2626' : '#6B7280'
   const info = dateInfo(fixture.date)
-  return <article style={{ background: '#fff', border: '1px solid #DCE3F1', borderLeft: '5px solid #1149D8', borderRadius: 8, padding: 16, boxShadow: '0 5px 16px rgba(4,27,95,.06)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><div style={{ color: '#6B7280', fontFamily: "'Montserrat',sans-serif", fontSize: 10, fontWeight: 700, textTransform: 'uppercase' }}>{info.day} · {fixture.kickoff || 'TBC'} · {fixture.venue}</div><h3 style={{ margin: '6px 0 3px', color: '#041B5F', fontFamily: "'Barlow Condensed',sans-serif", fontSize: 22, fontWeight: 800 }}>{fixture.opponent}</h3><div style={{ color: '#6B7280', fontFamily: "'Montserrat',sans-serif", fontSize: 11 }}>{fixture.competition || 'Competition TBC'}</div></div><div style={{ flexShrink: 0, textAlign: 'center' }}><div style={{ color: '#041B5F', fontFamily: "'Barlow Condensed',sans-serif", fontSize: 25, fontWeight: 800 }}>{resultFor(fixture)}</div>{form && <span style={{ display: 'inline-flex', width: 28, height: 28, marginTop: 7, alignItems: 'center', justifyContent: 'center', background: colour, color: '#fff', borderRadius: 4, fontWeight: 800 }}>{form}</span>}</div></div>{((fixture.played && fixture.sourceUrl) || penalty) && <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 13, flexWrap: 'wrap' }}>{fixture.played && fixture.sourceUrl && <a href={fixture.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#1149D8', fontFamily: "'Montserrat',sans-serif", fontSize: 11, fontWeight: 800, textDecoration: 'none', textTransform: 'uppercase' }}>Match Details →</a>}{penalty && <span style={{ color: penaltyColour, fontFamily: "'Montserrat',sans-serif", fontSize: 10, fontWeight: 800, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{penalty}</span>}</div>}</article>
+  return <article style={{ background: '#fff', border: '1px solid #DCE3F1', borderLeft: '5px solid #1149D8', borderRadius: 8, padding: 16, boxShadow: '0 5px 16px rgba(4,27,95,.06)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><div style={{ color: '#6B7280', fontFamily: "'Montserrat',sans-serif", fontSize: 10, fontWeight: 700, textTransform: 'uppercase' }}>{info.day} · {fixture.kickoff || 'TBC'} · {fixture.venue}</div><h3 style={{ margin: '6px 0 3px', color: '#041B5F', fontFamily: "'Barlow Condensed',sans-serif", fontSize: 22, fontWeight: 800 }}>{fixture.opponent}</h3><div style={{ color: '#6B7280', fontFamily: "'Montserrat',sans-serif", fontSize: 11 }}>{fixture.competition || 'Competition TBC'}</div></div><div style={{ flexShrink: 0, textAlign: 'center' }}><div style={{ color: '#041B5F', fontFamily: "'Barlow Condensed',sans-serif", fontSize: 25, fontWeight: 800 }}>{resultFor(fixture)}</div>{form && <span style={{ display: 'inline-flex', width: 28, height: 28, marginTop: 7, alignItems: 'center', justifyContent: 'center', background: colour, color: '#fff', borderRadius: 4, fontWeight: 800 }}>{form}</span>}</div></div>{((fixture.played && (fixture.reportHref || fixture.sourceUrl)) || penalty) && <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 13, flexWrap: 'wrap' }}>{fixture.played && (fixture.reportHref || fixture.sourceUrl) && <a href={fixture.reportHref || fixture.sourceUrl} target={fixture.reportHref ? undefined : '_blank'} rel="noopener noreferrer" style={{ color: '#1149D8', fontFamily: "'Montserrat',sans-serif", fontSize: 11, fontWeight: 800, textDecoration: 'none', textTransform: 'uppercase' }}>{fixture.reportHref ? 'Match Report →' : 'Match Details →'}</a>}{penalty && <span style={{ color: penaltyColour, fontFamily: "'Montserrat',sans-serif", fontSize: 10, fontWeight: 800, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{penalty}</span>}</div>}</article>
 }
 
 function DesktopRows({ month, fixtures }: { month: string; fixtures: Fixture[] }) {
-  return <><tr><th colSpan={8} style={{ padding: '13px 14px', textAlign: 'left', background: '#EEF3FC', color: '#041B5F', fontFamily: "'Barlow Condensed',sans-serif", fontSize: 17, fontWeight: 800, textTransform: 'uppercase' }}>{month}</th></tr>{fixtures.map((fixture) => { const form = formFor(fixture); const penalty = penaltyNote(fixture); const colour = form === 'W' ? '#22C55E' : form === 'L' ? '#EF4444' : '#F59E0B'; const penaltyColour = form === 'W' ? '#16A34A' : form === 'L' ? '#DC2626' : '#6B7280'; const info = dateInfo(fixture.date); return <tr key={fixture._id} style={{ borderBottom: '1px solid #E5E7EB' }}><td style={cell}>{info.day}</td><td style={cell}>{fixture.kickoff || 'TBC'}</td><td style={cell}>{fixture.venue}</td><td style={{ ...cell, fontWeight: 700, color: '#041B5F' }}>{fixture.opponent}</td><td style={cell}>{fixture.competition || 'TBC'}</td><td style={{ ...cell, fontWeight: 800 }}><div>{resultFor(fixture)}</div>{penalty && <div style={{ marginTop: 2, fontSize: 10, fontWeight: 700, color: penaltyColour, whiteSpace: 'nowrap' }}>{penalty}</div>}</td><td style={cell}>{form ? <span style={{ display: 'inline-flex', width: 32, height: 32, alignItems: 'center', justifyContent: 'center', background: colour, color: '#fff', borderRadius: 4, fontWeight: 800 }}>{form}</span> : '—'}</td><td style={cell}>{fixture.played && fixture.sourceUrl ? <a href={fixture.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#1149D8', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>Match Details</a> : '—'}</td></tr> })}</>
+  return <><tr><th colSpan={8} style={{ padding: '13px 14px', textAlign: 'left', background: '#EEF3FC', color: '#041B5F', fontFamily: "'Barlow Condensed',sans-serif", fontSize: 17, fontWeight: 800, textTransform: 'uppercase' }}>{month}</th></tr>{fixtures.map((fixture) => { const form = formFor(fixture); const penalty = penaltyNote(fixture); const colour = form === 'W' ? '#22C55E' : form === 'L' ? '#EF4444' : '#F59E0B'; const penaltyColour = form === 'W' ? '#16A34A' : form === 'L' ? '#DC2626' : '#6B7280'; const info = dateInfo(fixture.date); return <tr key={fixture._id} style={{ borderBottom: '1px solid #E5E7EB' }}><td style={cell}>{info.day}</td><td style={cell}>{fixture.kickoff || 'TBC'}</td><td style={cell}>{fixture.venue}</td><td style={{ ...cell, fontWeight: 700, color: '#041B5F' }}>{fixture.opponent}</td><td style={cell}>{fixture.competition || 'TBC'}</td><td style={{ ...cell, fontWeight: 800 }}><div>{resultFor(fixture)}</div>{penalty && <div style={{ marginTop: 2, fontSize: 10, fontWeight: 700, color: penaltyColour, whiteSpace: 'nowrap' }}>{penalty}</div>}</td><td style={cell}>{form ? <span style={{ display: 'inline-flex', width: 32, height: 32, alignItems: 'center', justifyContent: 'center', background: colour, color: '#fff', borderRadius: 4, fontWeight: 800 }}>{form}</span> : '—'}</td><td style={cell}>{fixture.played && (fixture.reportHref || fixture.sourceUrl) ? <a href={fixture.reportHref || fixture.sourceUrl} target={fixture.reportHref ? undefined : '_blank'} rel="noopener noreferrer" style={{ color: '#1149D8', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{fixture.reportHref ? 'Match Report' : 'Match Details'}</a> : '—'}</td></tr> })}</>
 }
 
 function LeagueTable({ rows }: { rows: LeagueRow[] }) {
