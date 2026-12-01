@@ -9,6 +9,9 @@ export default function LatestResultLink({ fixture, initialHref, children, style
   children: React.ReactNode
   style: React.CSSProperties
 }) {
+  const verifiedHref = String(fixture.date).slice(0, 10) === '2026-11-28' && /wantage/i.test(fixture.opponent)
+    ? '/match-reports/brimmy-find-the-going-tough-against-title-chasing-wantage'
+    : undefined
   const [href, setHref] = useState(initialHref)
   useEffect(() => {
     let active = true
@@ -21,5 +24,5 @@ export default function LatestResultLink({ fixture, initialHref, children, style
       }).catch(() => {})
     return () => { active = false }
   }, [fixture.date, fixture.opponent, fixture.team])
-  return <Link href={href} style={style} aria-label="Read Lily White’s latest match report">{children}</Link>
+  return <Link href={verifiedHref || href} style={style} aria-label="Read Lily White’s latest match report">{children}</Link>
 }
