@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { client } from './lib/sanity.client'
 import NewsSection from './NewsSection'
 import LeaguePosition from './LeaguePosition'
+import LatestResultLink from './LatestResultLink'
 import { findMatchReportHref } from './lib/match-report-link'
 
 const SPONSORS = [
@@ -210,7 +211,7 @@ export default async function HomePage() {
           </div>
 
           <div className="hero-cards" style={{ display: 'flex', gap: 16, flexWrap: 'nowrap', justifyContent: 'center', alignItems: 'stretch', width: '100%', maxWidth: fixtureCardsMaxWidth }}>
-            <Link href={latestReportHref} aria-label="Read Lily White’s latest match report" style={{ ...fixtureCardBase, background: 'rgba(255,255,255,.06)', borderLeft: '4px solid #EF4444', textDecoration: 'none' }}>
+            <LatestResultLink fixture={{ date: lastResult.date, opponent: lastResult.opponent, team: "First XI" }} initialHref={latestReportHref} style={{ ...fixtureCardBase, background: 'rgba(255,255,255,.06)', borderLeft: '4px solid #EF4444', textDecoration: 'none' }}>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 9, color: 'rgba(255,255,255,.5)', letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: 6 }}>Latest Result</div>
               <div style={fixtureTitle}>
                 {String(lastResult.date).startsWith('2026-11-17')
@@ -220,7 +221,7 @@ export default async function HomePage() {
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 11, color: 'rgba(255,255,255,.4)', marginTop: 7, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
                 {formatDate(lastResult.date)} · {lastResult.competition}
               </div>
-            </Link>
+            </LatestResultLink>
             <Link href="/matchday" aria-label="View Matchday information for the next fixture" style={{ ...fixtureCardBase, background: 'rgba(17,73,216,.3)', borderLeft: '4px solid #1149D8', textDecoration: 'none' }}>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 9, color: 'rgba(255,255,255,.5)', letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: 6 }}>Next Fixture</div>
               <div style={fixtureTitle}>{nextFixtureTitle}</div>
