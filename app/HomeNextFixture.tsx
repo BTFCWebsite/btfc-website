@@ -111,14 +111,6 @@ function updateHomepage(fixtures: FullTimeFixture[]) {
       const penalty = homepagePenaltyLabel(latest)
       if (title) title.textContent = `BTFC ${latest.btfcScore ?? 0}–${latest.opponentScore ?? 0} ${latest.opponent}`
       if (details) details.textContent = `${formatDate(latest.date)}${latest.competition ? ` · ${latest.competition}` : ''}${penalty ? ` · ${penalty}` : ''}`
-      if (latest.sourceUrl) {
-        const link = card.closest('a') as HTMLAnchorElement | null
-        if (link) {
-          link.href = latest.sourceUrl
-          link.target = '_blank'
-          link.rel = 'noopener noreferrer'
-        }
-      }
     }
   }
 
