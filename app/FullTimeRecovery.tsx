@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { loadFullTimeWidgetMatches, type FullTimeFixture } from './lib/fulltime.browser'
+import { findMatchReportHref } from './lib/match-report-link'
 
 const FIRST_XI_WIDGET = '969980533'
 
@@ -19,7 +20,7 @@ function findLabelCard(labelText: string) {
   return label?.parentElement as HTMLElement | null
 }
 
-function updateHomepage(fixtures: FullTimeFixture[]) {
+function updateHomepage(fixtures: FullTimeFixture[], reports: any[]) {
   const latest = fixtures
     .filter((fixture) => fixture.played && fixture.date && fixture.opponent)
     .sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -36,13 +37,11 @@ function updateHomepage(fixtures: FullTimeFixture[]) {
       const details = rows[2]
       if (title) title.textContent = `BTFC ${latest.btfcScore ?? 0}–${latest.opponentScore ?? 0} ${latest.opponent}`
       if (details) details.textContent = `${formatDate(latest.date)}${latest.competition ? ` · ${latest.competition}` : ''}`
-      if (latest.sourceUrl) {
-        const link = card.closest('a') as HTMLAnchorElement | null
-        if (link) {
-          link.href = latest.sourceUrl
-          link.target = '_blank'
-          link.rel = 'noopener noreferrer'
-        }
+      const link = card.closest('a') as HTMLAnchorElement | null
+      if (link) {
+        link.href = findMatchReportHref(reports, { ...latest, team: 'First XI' }) || '/fixtures'
+        link.removeAttribute('target')
+        link.removeAttribute('rel')
       }
     }
   }
@@ -97,12 +96,20 @@ export default function FullTimeRecovery() {
 
     async function load() {
       try {
-        const fixtures = await loadFullTimeWidgetMatches(FIRST_XI_WIDGET, 'First XI', 18000)
+        const [fixtures, reports] = await Promise.all([
+          loadFullTimeWidgetMatches(FIRST_XI_WIDGET, 'First XI', 18000),
+          pathname === '/'
+            ? fetch('/api/content?type=matchReports', { cache: 'no-store' })
+                .then(response => response.ok ? response.json() : [])
+                .then(data => Array.isArray(data) ? data : [])
+                .catch(() => [])
+            : Promise.resolve([]),
+        ])
         if (cancelled) return
 
         const apply = () => {
           if (cancelled) return
-          if (pathname === '/') updateHomepage(fixtures)
+          if (pathname === '/') updateHomepage(fixtures, reports)
           if (pathname === '/matchday') updateMatchday(fixtures)
         }
 
