@@ -1,4 +1,5 @@
 import {client} from '../lib/sanity.client'
+import {SITE_SETTINGS_QUERY} from '../lib/site-settings'
 
 export const revalidate = 300
 
@@ -23,7 +24,6 @@ function parseFixtureValue(value: unknown) {
 }
 
 async function loadMatchdayData() {
-  const settingsQuery = `*[_type == "siteSettings"] | order(_updatedAt desc)[0]`
   const manualFixturesQuery = `*[_type == "fixture"] | order(date asc) {
     _id, date, opponent, team, venue, competition, kickoff, btfcScore, opponentScore, played
   }`
@@ -32,7 +32,7 @@ async function loadMatchdayData() {
   }`
 
   const [settingsResult, manualResult, programmeResult] = await Promise.allSettled([
-    client.fetch(settingsQuery, {}, {next: {revalidate: 300}}),
+    client.fetch(SITE_SETTINGS_QUERY, {}, {next: {revalidate: 300}}),
     client.fetch(manualFixturesQuery, {}, {next: {revalidate: 300}}),
     client.fetch(programmesQuery, {}, {next: {revalidate: 60}}),
   ])
