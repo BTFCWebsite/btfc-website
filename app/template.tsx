@@ -6,7 +6,6 @@ import ProgrammeLinks from './ProgrammeLinks'
 import MatchReportLinkLabels from './MatchReportLinkLabels'
 import MatchdayMobileTileWidth from './MatchdayMobileTileWidth'
 import ContactsMobileTileWidth from './ContactsMobileTileWidth'
-import SponsorTickerSync from './SponsorTickerSync'
 import SiteSeo from './SiteSeo'
 import LeagueTableMobileScrollCue from './LeagueTableMobileScrollCue'
 import MatchdayProgrammeHeroButton from './MatchdayProgrammeHeroButton'
@@ -75,7 +74,6 @@ export default function Template({ children }: { children: ReactNode }) {
       <MatchReportLinkLabels />
       <MatchdayMobileTileWidth />
       <ContactsMobileTileWidth />
-      <SponsorTickerSync />
       <LeagueTableMobileScrollCue />
       <MatchdayProgrammeHeroButton />
       <ClubDiaryClubLink />
