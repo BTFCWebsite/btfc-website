@@ -1,6 +1,5 @@
 'use client'
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { findMatchReportHref } from './lib/match-report-link'
 
 export default function LatestResultLink({ fixture, initialHref, children, style }: {
@@ -24,5 +23,5 @@ export default function LatestResultLink({ fixture, initialHref, children, style
       }).catch(() => {})
     return () => { active = false }
   }, [fixture.date, fixture.opponent, fixture.team])
-  return <Link href={verifiedHref || href} style={style} aria-label="Read Lily White’s latest match report">{children}</Link>
+  return <a href={verifiedHref || href} style={style} aria-label="Read Lily White’s latest match report">{children}</a>
 }
