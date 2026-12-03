@@ -1,6 +1,7 @@
 'use client'
 
 import './globals.css'
+import SponsorTickerSync from './SponsorTickerSync'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -156,30 +157,7 @@ function Nav() {
 }
 
 function Ticker() {
-  return (
-    <div style={{
-      position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 200,
-      background: '#041B5F', borderTop: '2px solid #1149D8',
-      padding: '7px 0', overflow: 'hidden',
-    }}>
-      <div style={{ display: 'flex', gap: 52, whiteSpace: 'nowrap', animation: 'ticker 30s linear infinite' }}>
-        {[
-          'Brackenfern Advisory Limited',
-          'Reserves Sponsor TBC',
-          'U17s Sponsor TBC',
-          'Your Business Here',
-          'Brackenfern Advisory Limited',
-          'Reserves Sponsor TBC',
-          'U17s Sponsor TBC',
-          'Your Business Here',
-        ].map((name, i) => (
-          <span key={i} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 10, color: 'rgba(255,255,255,.7)', letterSpacing: '.06em', flexShrink: 0, textTransform: 'uppercase' }}>
-            {name}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
+  return <SponsorTickerSync />
 }
 
 function Footer() {

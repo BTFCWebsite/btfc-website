@@ -25,7 +25,6 @@ type SiteSettings = {
   showHomepageNotice?: boolean
   footerText?: string
   copyrightText?: string
-  sponsorTicker?: string[]
 }
 
 const BTFC_FACEBOOK_URL = 'https://www.facebook.com/p/Brimscombe-and-Thrupp-FC-61571541905144/'
@@ -96,11 +95,12 @@ function replaceText(value: string, replacements: Array<[RegExp, string]>) {
 }
 
 function updateNode(root: ParentNode, settings: SiteSettings, replacements: Array<[RegExp, string]>) {
+  if (root instanceof HTMLElement && root.closest('[data-sponsor-ticker]')) return
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   let node = walker.nextNode()
 
   while (node) {
-    if (node.nodeValue) {
+    if (node.nodeValue && !node.parentElement?.closest('[data-sponsor-ticker]')) {
       const updated = replaceText(node.nodeValue, replacements)
       if (updated !== node.nodeValue) node.nodeValue = updated
     }
@@ -123,21 +123,6 @@ function updateNode(root: ParentNode, settings: SiteSettings, replacements: Arra
       if (element.href.includes('facebook.com/')) element.href = BTFC_FACEBOOK_URL
       if (element.href.includes('instagram.com/brimscombeandthruppfc') && settings.instagramUrl) element.href = settings.instagramUrl
     }
-  })
-}
-
-function updateSponsorTicker(settings: SiteSettings) {
-  const names = (settings.sponsorTicker || []).map(name => name.trim()).filter(Boolean)
-  if (!names.length) return
-
-  const ticker = Array.from(document.querySelectorAll('div')).find(element =>
-    element.style.animation?.includes('ticker') && element.querySelectorAll('span').length > 0
-  )
-  if (!ticker) return
-
-  const repeated = [...names, ...names]
-  Array.from(ticker.querySelectorAll('span')).forEach((span, index) => {
-    span.textContent = repeated[index % repeated.length]
   })
 }
 
@@ -196,17 +181,17 @@ export default function SiteBrandingUpdates() {
       if (cancelled) return
       const replacements = buildReplacements(settings)
       updateNode(document.body, settings, replacements)
-      updateSponsorTicker(settings)
+
       updateHomepageNotice(settings)
 
       observer = new MutationObserver((mutations) => {
         for (const mutation of mutations) {
           mutation.addedNodes.forEach((node) => {
-            if (node.nodeType === Node.TEXT_NODE && node.nodeValue) {
+            if (node.nodeType === Node.TEXT_NODE && node.nodeValue && !node.parentElement?.closest('[data-sponsor-ticker]')) {
               node.nodeValue = replaceText(node.nodeValue, replacements)
             } else if (node instanceof HTMLElement && node.id !== 'cms-homepage-notice') {
               updateNode(node, settings, replacements)
-              updateSponsorTicker(settings)
+
             }
           })
         }
