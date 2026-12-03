@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { loadFullTimeWidgetMatches, type FullTimeFixture } from './lib/fulltime.browser'
+import { findMatchReportHref } from './lib/match-report-link'
 
 const FIRST_XI_WIDGET = '969980533'
 const FIXTURE_CACHE_KEY = 'btfc:first-xi-fixtures:v1'
@@ -92,7 +93,7 @@ function homepagePenaltyLabel(fixture: FullTimeFixture) {
   return ''
 }
 
-function updateHomepage(fixtures: FullTimeFixture[]) {
+function updateHomepage(fixtures: FullTimeFixture[], reports: any[] = []) {
   const latest = fixtures
     .filter((fixture) => fixture.played && fixture.date && fixture.opponent)
     .sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -111,6 +112,12 @@ function updateHomepage(fixtures: FullTimeFixture[]) {
       const penalty = homepagePenaltyLabel(latest)
       if (title) title.textContent = `BTFC ${latest.btfcScore ?? 0}–${latest.opponentScore ?? 0} ${latest.opponent}`
       if (details) details.textContent = `${formatDate(latest.date)}${latest.competition ? ` · ${latest.competition}` : ''}${penalty ? ` · ${penalty}` : ''}`
+      const link = card.closest('a') as HTMLAnchorElement | null
+      if (link) {
+        link.href = findMatchReportHref(reports, { ...latest, team: 'First XI' }) || '/fixtures'
+        link.removeAttribute('target')
+        link.removeAttribute('rel')
+      }
     }
   }
 
@@ -166,14 +173,22 @@ export default function HomeNextFixture() {
 
     async function loadOfficialFixtures() {
       try {
-        const fixtures = await loadFullTimeWidgetMatches(FIRST_XI_WIDGET, 'First XI', 18000)
+        const [fixtures, reports] = await Promise.all([
+          loadFullTimeWidgetMatches(FIRST_XI_WIDGET, 'First XI', 18000),
+          path === '/'
+            ? fetch('/api/content?type=matchReports', { cache: 'no-store' })
+                .then(response => response.ok ? response.json() : [])
+                .then(data => Array.isArray(data) ? data : [])
+                .catch(() => [])
+            : Promise.resolve([]),
+        ])
         if (cancelled) return
         writeFixtureCache(fixtures)
 
         const apply = () => {
           if (cancelled) return
           const currentPath = window.location.pathname
-          if (currentPath === '/') updateHomepage(fixtures)
+          if (currentPath === '/') updateHomepage(fixtures, reports)
           if (currentPath === '/matchday') updateMatchday(fixtures)
         }
 
