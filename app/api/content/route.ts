@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from 'next-sanity'
 import { client } from '../../lib/sanity.client'
+import { SITE_SETTINGS_QUERY } from '../../lib/site-settings'
 
 export const revalidate = 60
 
@@ -12,7 +13,6 @@ const freshClient = createClient({
   token: undefined,
 })
 
-const settingsQuery = `*[_type == "siteSettings"] | order(_updatedAt desc)[0]`
 const fixturesQuery = `*[_type == "fixture"] | order(date asc) {
   _id, date, opponent, team, venue, competition, kickoff,
   btfcScore, opponentScore, played,
@@ -29,7 +29,7 @@ const staffQuery = `*[_type == "teamStaff" && active == true] | order(order asc,
 }`
 
 const queries: Record<string, string> = {
-  settings: settingsQuery,
+  settings: SITE_SETTINGS_QUERY,
   fixtures: fixturesQuery,
   programmes: `*[_type == "matchdayProgramme" && published != false] | order(_updatedAt desc) {
     _id, fixture, selectedFixture, title, fullTimeFixtureId, team, opponent, matchDate,
@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
         client.fetch(playersQuery, {}, { next: { revalidate: 60 } }),
         client.fetch(staffQuery, {}, { next: { revalidate: 60 } }),
         client.fetch(fixturesQuery, {}, { next: { revalidate: 60 } }),
-        client.fetch(settingsQuery, {}, { next: { revalidate: 60 } }),
+        client.fetch(SITE_SETTINGS_QUERY, {}, { next: { revalidate: 60 } }),
       ])
       return NextResponse.json(
         { players, staff, fixtures, settings: correctSettings(settings) },

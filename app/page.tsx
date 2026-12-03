@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import Link from 'next/link'
 import { client } from './lib/sanity.client'
+import { SITE_SETTINGS_QUERY } from './lib/site-settings'
 import NewsSection from './NewsSection'
 import LeaguePosition from './LeaguePosition'
 import LatestResultLink from './LatestResultLink'
@@ -60,7 +61,7 @@ export default async function HomePage() {
         cache: 'no-store',
       }).then(response => response.ok ? response.json() : { matches: [] }),
       client.fetch(
-        `*[_type == "siteSettings"][0] { seasonYear, seasonTicketAdult, seasonTicketConcession, seasonTicketIntro }`,
+        `${SITE_SETTINGS_QUERY} { seasonYear, seasonTicketAdult, seasonTicketConcession, seasonTicketIntro }`,
         {},
         { next: { revalidate: 300 } }
       ),
