@@ -171,6 +171,12 @@ export default async function HomePage() {
 
   return (
     <main>
+      {new Date().toLocaleDateString('en-GB', { timeZone: 'Europe/London' }) === '12/12/2026' && (
+        <aside role="status" aria-label="Match postponement" style={{ background: '#991B1B', color: '#fff', padding: '16px 20px', textAlign: 'center', lineHeight: 1.5 }}>
+          <strong style={{ display: 'block', fontSize: 19 }}>MATCH POSTPONED: BTFC v Newent Town</strong>
+          <p>Saturday 12 December’s First XI home match is off. Please do not travel to Brackenfern Meadow for this fixture.</p>
+        </aside>
+      )}
       <style>{`
         @media(max-width:768px) {
           .news-grid { grid-template-columns: 1fr !important; }
