@@ -8,6 +8,36 @@ const FIRST_XI_WIDGET = '969980533'
 const FIXTURE_CACHE_KEY = 'btfc:first-xi-fixtures:v1'
 const FIXTURE_CACHE_MAX_AGE = 24 * 60 * 60 * 1000
 
+type FixtureStatus = 'scheduled' | 'postponed' | 'abandoned' | 'cancelled'
+type WebsiteFixture = FullTimeFixture & { status?: FixtureStatus }
+
+function normalise(value = '') {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+function mergeFixtureOverrides(official: WebsiteFixture[], manual: WebsiteFixture[]) {
+  const matches = (fixture: WebsiteFixture) =>
+    manual.find((candidate) =>
+      candidate.date === fixture.date &&
+      normalise(candidate.opponent) === normalise(fixture.opponent) &&
+      (!candidate.team || candidate.team === fixture.team)
+    )
+
+  const merged = official.map((fixture) => {
+    const override = matches(fixture)
+    return override ? { ...fixture, ...override, source: fixture.source, sourceUrl: fixture.sourceUrl } : fixture
+  }) as WebsiteFixture[]
+
+  for (const fixture of manual) {
+    if (!merged.some((candidate) =>
+      candidate.date === fixture.date &&
+      normalise(candidate.opponent) === normalise(fixture.opponent)
+    )) merged.push(fixture)
+  }
+
+  return merged
+}
+
 function formatDate(value: string, long = false) {
   const date = new Date(`${value}T12:00:00`)
   if (Number.isNaN(date.getTime())) return ''
@@ -16,20 +46,20 @@ function formatDate(value: string, long = false) {
     : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function readFixtureCache(): FullTimeFixture[] {
+function readFixtureCache(): WebsiteFixture[] {
   try {
     const raw = window.localStorage.getItem(FIXTURE_CACHE_KEY)
     if (!raw) return []
     const cached = JSON.parse(raw)
     if (!cached?.savedAt || !Array.isArray(cached?.fixtures)) return []
     if (Date.now() - Number(cached.savedAt) > FIXTURE_CACHE_MAX_AGE) return []
-    return cached.fixtures as FullTimeFixture[]
+    return cached.fixtures as WebsiteFixture[]
   } catch {
     return []
   }
 }
 
-function writeFixtureCache(fixtures: FullTimeFixture[]) {
+function writeFixtureCache(fixtures: WebsiteFixture[]) {
   try {
     window.localStorage.setItem(FIXTURE_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), fixtures }))
   } catch {
@@ -77,7 +107,7 @@ function resizeHomepageFixtureCards() {
   container.style.maxWidth = 'calc(100vw - 48px)'
 }
 
-function homepagePenaltyLabel(fixture: FullTimeFixture) {
+function homepagePenaltyLabel(fixture: WebsiteFixture) {
   if (fixture.btfcPenaltyScore != null && fixture.opponentPenaltyScore != null) {
     return `(Pens ${fixture.btfcPenaltyScore}-${fixture.opponentPenaltyScore})`
   }
@@ -93,7 +123,7 @@ function homepagePenaltyLabel(fixture: FullTimeFixture) {
   return ''
 }
 
-function updateHomepage(fixtures: FullTimeFixture[], reports: any[] = []) {
+function updateHomepage(fixtures: WebsiteFixture[], reports: any[] = []) {
   const latest = fixtures
     .filter((fixture) => fixture.played && fixture.date && fixture.opponent)
     .sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -127,16 +157,21 @@ function updateHomepage(fixtures: FullTimeFixture[], reports: any[] = []) {
       const rows = Array.from(card.children) as HTMLElement[]
       const title = rows[1]
       const details = rows[2]
-      if (title) title.textContent = next.venue === 'Away' ? `${next.opponent} vs BTFC` : `BTFC vs ${next.opponent}`
-      if (details) details.textContent = `${formatDate(next.date)}${next.kickoff ? ` · ${next.kickoff}` : ''}`
+      const postponed = next.status === 'postponed'
+      const fixtureTitle = next.venue === 'Away' ? `${next.opponent} vs BTFC` : `BTFC vs ${next.opponent}`
+      if (title) title.textContent = postponed ? `POSTPONED — ${fixtureTitle}` : fixtureTitle
+      if (details) details.textContent = `${formatDate(next.date)}${!postponed && next.kickoff ? ` · ${next.kickoff}` : ''}`
+      card.classList.toggle('fixture-postponed', postponed)
       card.classList.add('next-fixture-loaded')
+      const link = card.closest('a') as HTMLAnchorElement | null
+      if (link) link.href = postponed ? '/fixtures' : '/matchday'
     }
   }
 
   window.requestAnimationFrame(resizeHomepageFixtureCards)
 }
 
-function updateMatchday(fixtures: FullTimeFixture[]) {
+function updateMatchday(fixtures: WebsiteFixture[]) {
   const today = new Date().toISOString().slice(0, 10)
   const nextHome = fixtures
     .filter((fixture) => !fixture.played && fixture.venue === 'Home' && fixture.date >= today && fixture.opponent)
@@ -147,9 +182,12 @@ function updateMatchday(fixtures: FullTimeFixture[]) {
   const heading = document.querySelector('.matchday-fixture-title') as HTMLElement | null
   const details = document.querySelector('.matchday-fixture-details') as HTMLElement | null
 
-  if (competition) competition.textContent = nextHome.competition || 'First XI'
+  const postponed = nextHome.status === 'postponed'
+  if (competition) competition.textContent = postponed ? 'POSTPONED' : (nextHome.competition || 'First XI')
   if (heading) heading.textContent = `BTFC v ${nextHome.opponent}`
-  if (details) details.textContent = `📅 ${formatDate(nextHome.date, true)} · ⏰ ${nextHome.kickoff || 'TBC'} · 📍 Brackenfern Meadow`
+  if (details) details.textContent = postponed
+    ? `📅 ${formatDate(nextHome.date, true)} · Fixture postponed`
+    : `📅 ${formatDate(nextHome.date, true)} · ⏰ ${nextHome.kickoff || 'TBC'} · 📍 Brackenfern Meadow`
 }
 
 export default function HomeNextFixture() {
@@ -173,8 +211,12 @@ export default function HomeNextFixture() {
 
     async function loadOfficialFixtures() {
       try {
-        const [fixtures, reports] = await Promise.all([
+        const [officialFixtures, manualFixtures, reports] = await Promise.all([
           loadFullTimeWidgetMatches(FIRST_XI_WIDGET, 'First XI', 18000),
+          fetch('/api/content?type=fixtures', { cache: 'no-store' })
+            .then(response => response.ok ? response.json() : [])
+            .then(data => Array.isArray(data) ? data.filter((fixture) => fixture?.team === 'First XI') : [])
+            .catch(() => []),
           path === '/'
             ? fetch('/api/content?type=matchReports', { cache: 'no-store' })
                 .then(response => response.ok ? response.json() : [])
@@ -183,6 +225,7 @@ export default function HomeNextFixture() {
             : Promise.resolve([]),
         ])
         if (cancelled) return
+        const fixtures = mergeFixtureOverrides(officialFixtures, manualFixtures)
         writeFixtureCache(fixtures)
 
         const apply = () => {
@@ -235,6 +278,10 @@ export default function HomeNextFixture() {
       }
       .hero-cards > :nth-child(2).next-fixture-loaded::after {
         display: none;
+      }
+      .hero-cards > :nth-child(2).fixture-postponed {
+        background: rgba(239,68,68,.35) !important;
+        border-left-color: #EF4444 !important;
       }
       @media(max-width:768px) {
         .hero-cards {
