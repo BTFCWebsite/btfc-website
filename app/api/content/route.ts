@@ -14,7 +14,7 @@ const freshClient = createClient({
 })
 
 const fixturesQuery = `*[_type == "fixture"] | order(date asc) {
-  _id, date, opponent, team, venue, competition, kickoff,
+  _id, date, opponent, team, venue, competition, kickoff, status,
   btfcScore, opponentScore, played,
   "programmeUrl": programmePdf.asset->url
 }`
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
     const query = queries[type]
     if (!query) return NextResponse.json({ error: 'Unknown content type' }, { status: 400 })
 
-    if (type === 'settings' || type === 'players' || type === 'staff' || type === 'programmes' || type === 'matchReports' || type === 'news' || type === 'sponsors') {
+    if (type === 'settings' || type === 'fixtures' || type === 'players' || type === 'staff' || type === 'programmes' || type === 'matchReports' || type === 'news' || type === 'sponsors') {
       const data = await freshClient.fetch(query, {}, { cache: 'no-store' })
       return NextResponse.json(
         type === 'settings' ? correctSettings(data) : data,
