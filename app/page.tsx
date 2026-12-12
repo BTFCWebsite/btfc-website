@@ -38,6 +38,7 @@ const FALLBACK_NEXT = {
   competition: 'Hellenic League Division One',
   kickoff: '15:00',
   sourceUrl: undefined as string | undefined,
+  status: 'scheduled' as string,
 }
 
 const FALLBACK_SETTINGS = {
@@ -56,10 +57,15 @@ export default async function HomePage() {
   let seasonTicketIntro = FALLBACK_SETTINGS.seasonTicketIntro
 
   try {
-    const [fullTimeResponse, settings] = await Promise.all([
+    const [fullTimeResponse, manualFixtures, settings] = await Promise.all([
       fetch('https://www.brimscombeandthruppfc.co.uk/api/full-time?team=First%20XI&widget=969980533&division=320568525&kind=matches', {
         cache: 'no-store',
       }).then(response => response.ok ? response.json() : { matches: [] }),
+      client.withConfig({ useCdn: false }).fetch(
+        `*[_type == "fixture" && team == "First XI"] { date, opponent, status }`,
+        {},
+        { cache: 'no-store' }
+      ),
       client.fetch(
         `${SITE_SETTINGS_QUERY} { seasonYear, seasonTicketAdult, seasonTicketConcession, seasonTicketIntro }`,
         {},
@@ -67,7 +73,14 @@ export default async function HomePage() {
       ),
     ])
 
-    const matches = Array.isArray(fullTimeResponse?.matches) ? fullTimeResponse.matches : []
+    const officialMatches = Array.isArray(fullTimeResponse?.matches) ? fullTimeResponse.matches : []
+    const normalise = (value = '') => String(value).toLowerCase().replace(/[^a-z0-9]/g, '')
+    const matches = officialMatches.map((match: any) => {
+      const override = (Array.isArray(manualFixtures) ? manualFixtures : []).find((fixture: any) =>
+        fixture?.date === match?.date && normalise(fixture?.opponent) === normalise(match?.opponent)
+      )
+      return override?.status ? { ...match, status: override.status } : match
+    })
     const played = matches
       .filter((match: any) => match?.played === true && match?.date && match?.opponent)
       .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)))[0]
@@ -107,9 +120,11 @@ export default async function HomePage() {
   const lastResultTitle = lastIsAway
     ? `${lastResult.opponent} ${lastScore} BTFC`
     : `BTFC ${lastScore} ${lastResult.opponent}`
-  const nextFixtureTitle = nextIsAway
+  const nextFixtureTitleBase = nextIsAway
     ? `${nextFixture.opponent} vs BTFC`
     : `BTFC vs ${nextFixture.opponent}`
+  const nextIsPostponed = nextFixture.status === 'postponed'
+  const nextFixtureTitle = nextIsPostponed ? `POSTPONED — ${nextFixtureTitleBase}` : nextFixtureTitleBase
   const knownYateleyPenaltyWin = lastResult.date === '2026-09-12' && String(lastResult.opponent || '').toLowerCase().includes('yateley united')
   const penaltyScore = lastResult.btfcPenaltyScore != null && lastResult.opponentPenaltyScore != null
     ? `${lastResult.btfcPenaltyScore}-${lastResult.opponentPenaltyScore}`
@@ -227,7 +242,7 @@ export default async function HomePage() {
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 9, color: 'rgba(255,255,255,.5)', letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: 6 }}>Next Fixture</div>
               <div style={fixtureTitle}>{nextFixtureTitle}</div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 11, color: 'rgba(255,255,255,.4)', marginTop: 7, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
-                {nextFixture.date ? `${formatDate(nextFixture.date)}${nextFixture.kickoff ? ` · ${nextFixture.kickoff}` : ''}` : nextFixture.competition}
+                {nextFixture.date ? `${formatDate(nextFixture.date)}${!nextIsPostponed && nextFixture.kickoff ? ` · ${nextFixture.kickoff}` : ''}` : nextFixture.competition}
               </div>
             </Link>
           </div>

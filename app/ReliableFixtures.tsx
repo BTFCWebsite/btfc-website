@@ -12,7 +12,7 @@ import {
 
 type TeamId = 'first' | 'reserves' | 'u17s'
 type ViewId = 'matches' | 'table'
-type Fixture = FullTimeFixture & { programmeUrl?: string; reportHref?: string }
+type Fixture = FullTimeFixture & { programmeUrl?: string; reportHref?: string; status?: 'scheduled' | 'postponed' | 'abandoned' | 'cancelled' }
 type LeagueRow = FullTimeLeagueRow
 
 type FeedConfig = {
@@ -81,6 +81,9 @@ function isKnownBtfcPenaltyWin(fixture: Fixture) {
 }
 
 function resultFor(fixture: Fixture) {
+  if (fixture.status === 'postponed') return 'POSTPONED'
+  if (fixture.status === 'abandoned') return 'ABANDONED'
+  if (fixture.status === 'cancelled') return 'CANCELLED'
   if (!fixture.played) return '—'
   const btfc = fixture.btfcScore ?? '-'
   const opponent = fixture.opponentScore ?? '-'
@@ -103,6 +106,7 @@ function penaltyNote(fixture: Fixture) {
 }
 
 function formFor(fixture: Fixture) {
+  if (fixture.status && fixture.status !== 'scheduled') return null
   if (!fixture.played || fixture.btfcScore == null || fixture.opponentScore == null) return null
   if (fixture.btfcScore > fixture.opponentScore) return 'W'
   if (fixture.btfcScore < fixture.opponentScore) return 'L'
